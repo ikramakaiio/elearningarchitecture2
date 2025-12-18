@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/students")
+@RequestMapping("/api/etudiants")
 @RequiredArgsConstructor
 @CrossOrigin(origins = "*")
 public class EtudiantController {
@@ -85,5 +85,26 @@ public class EtudiantController {
     public ResponseEntity<Void> deleteEtudiant(@PathVariable Long id) {
         etudiantService.deleteEtudiant(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/certificate/{coursId}")
+    public ResponseEntity<byte[]> downloadCertificate(
+            @PathVariable Long id,
+            @PathVariable Long coursId) {
+        try {
+            EtudiantDTO student = etudiantService.getEtudiantById(id);
+            // In a real app, fetch course title from cours-service
+            String courseTitle = "Course " + coursId;
+            Double note = 15.0; // In a real app, fetch from inscription-service
+            
+            byte[] pdfBytes = etudiantService.generateCertificate(student, courseTitle, note);
+            
+            return ResponseEntity.ok()
+                    .header("Content-Type", "application/pdf")
+                    .header("Content-Disposition", "attachment; filename=certificate.pdf")
+                    .body(pdfBytes);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 }

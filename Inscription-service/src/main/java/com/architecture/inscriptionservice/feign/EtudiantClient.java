@@ -7,11 +7,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 import java.util.List;
 
-@FeignClient(name = "user-service", url = "${user-service.url}")
+@FeignClient(name = "user-service")
 public interface EtudiantClient {
     @GetMapping("/api/etudiants/{id}")
     EtudiantDTO getEtudiantById(@PathVariable("id") Long id);
-    // Ajoutez cette méthode
+    
     @GetMapping("/api/etudiants")
     List<Object> getAllEtudiants();
 }

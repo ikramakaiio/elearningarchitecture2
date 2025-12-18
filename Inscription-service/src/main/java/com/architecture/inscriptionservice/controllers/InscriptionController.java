@@ -31,6 +31,12 @@ public class InscriptionController {
         return new ResponseEntity<>(created, HttpStatus.CREATED);
     }
 
+    @GetMapping
+    public ResponseEntity<List<InscriptionDTO>> getAllInscriptions() {
+        List<InscriptionDTO> inscriptions = inscriptionService.getAllInscriptions();
+        return ResponseEntity.ok(inscriptions);
+    }
+
     @GetMapping("/etudiant/{etudiantId}")
     public ResponseEntity<List<InscriptionDTO>> getInscriptionsByEtudiant(@PathVariable Long etudiantId) {
         List<InscriptionDTO> inscriptions = inscriptionService.getInscriptionsByEtudiant(etudiantId);

@@ -1,12 +1,14 @@
 package com.architecture.coursservice.services;
 
-
 import com.architecture.coursservice.DTOs.CoursDTO;
 import com.architecture.coursservice.entities.Cours;
 import com.architecture.coursservice.repositories.CoursRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -14,6 +16,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class CoursService {
+
     private final CoursRepository coursRepository;
 
     @Transactional
@@ -29,7 +32,8 @@ public class CoursService {
         cours.setDateCreation(LocalDateTime.now());
         cours.setActif(true);
 
-        Cours savedCours = coursRepository.save(cours);
+        // saveAndFlush force l'insertion immédiate en base
+        Cours savedCours = coursRepository.saveAndFlush(cours);
         return convertToDTO(savedCours);
     }
 
@@ -40,9 +44,10 @@ public class CoursService {
     }
 
     public CoursDTO getCoursById(Long id) {
-        Cours cours = coursRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cours non trouvé"));
-        return convertToDTO(cours);
+        return coursRepository.findById(id)
+                .map(this::convertToDTO)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Cours non trouvé"));
     }
 
     public List<CoursDTO> getCoursByProfesseur(Long professeurId) {
@@ -54,7 +59,8 @@ public class CoursService {
     @Transactional
     public CoursDTO updateCours(Long id, CoursDTO coursDTO) {
         Cours cours = coursRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cours non trouvé"));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Cours non trouvé"));
 
         cours.setTitre(coursDTO.getTitre());
         cours.setDescription(coursDTO.getDescription());
@@ -63,6 +69,7 @@ public class CoursService {
         cours.setNiveau(coursDTO.getNiveau());
         cours.setDuree(coursDTO.getDuree());
         cours.setDateModification(LocalDateTime.now());
+        cours.setActif(coursDTO.getActif());
 
         Cours updatedCours = coursRepository.save(cours);
         return convertToDTO(updatedCours);
@@ -70,6 +77,10 @@ public class CoursService {
 
     @Transactional
     public void deleteCours(Long id) {
+        if (!coursRepository.existsById(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Cours non trouvé");
+        }
         coursRepository.deleteById(id);
     }
 

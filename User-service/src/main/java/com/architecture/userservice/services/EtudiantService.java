@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 @Transactional
 public class EtudiantService {
     private final EtudiantRepository etudiantRepository;
+    private final CertificateService certificateService;
 
     public EtudiantDTO createEtudiant(CreateEtudiantRequest request) {
         // Vérifier si l'email existe déjà
@@ -109,5 +110,11 @@ public class EtudiantService {
                 .status(etudiant.getStatus().name())
                 .registrationDate(etudiant.getRegistrationDate())
                 .build();
+    }
+
+    public byte[] generateCertificate(EtudiantDTO student, String courseTitle, Double note) {
+        Etudiant etudiant = etudiantRepository.findById(student.getId())
+                .orElseThrow(() -> new RuntimeException("Student not found"));
+        return certificateService.generateCertificate(etudiant, courseTitle, note);
     }
 }

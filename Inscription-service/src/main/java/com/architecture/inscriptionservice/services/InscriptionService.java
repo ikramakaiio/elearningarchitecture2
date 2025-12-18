@@ -7,8 +7,11 @@ import com.architecture.inscriptionservice.feign.CoursClient;
 import com.architecture.inscriptionservice.feign.EtudiantClient;
 import com.architecture.inscriptionservice.repositories.InscriptionRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -16,32 +19,33 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class InscriptionService {
+
     private final InscriptionRepository inscriptionRepository;
     private final CoursClient coursClient;
     private final EtudiantClient etudiantClient;
 
     @Transactional
     public InscriptionDTO inscrire(InscriptionDTO inscriptionDTO) {
-        // Vérifier si l'étudiant existe via Feign Client
+        // Vérifier si l'étudiant existe
         try {
             etudiantClient.getEtudiantById(inscriptionDTO.getEtudiantId());
         } catch (Exception e) {
-            throw new RuntimeException("Étudiant non trouvé");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Étudiant non trouvé");
         }
 
-        // Vérifier si le cours existe via Feign Client
+        // Vérifier si le cours existe
         try {
             coursClient.getCoursById(inscriptionDTO.getCoursId());
         } catch (Exception e) {
-            throw new RuntimeException("Cours non trouvé");
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cours non trouvé");
         }
 
-        // Vérifier si l'étudiant n'est pas déjà inscrit
-        inscriptionRepository.findByEtudiantIdAndCoursId(
+        // Vérifier si déjà inscrit
+        if (inscriptionRepository.findByEtudiantIdAndCoursId(
                 inscriptionDTO.getEtudiantId(),
-                inscriptionDTO.getCoursId()).ifPresent(i -> {
-                    throw new RuntimeException("L'étudiant est déjà inscrit à ce cours");
-                });
+                inscriptionDTO.getCoursId()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "L'étudiant est déjà inscrit à ce cours");
+        }
 
         Inscription inscription = new Inscription();
         inscription.setEtudiantId(inscriptionDTO.getEtudiantId());
@@ -50,8 +54,16 @@ public class InscriptionService {
         inscription.setStatut(StatutInscription.ACTIVE);
         inscription.setProgression(0.0);
 
-        Inscription saved = inscriptionRepository.save(inscription);
+        // Force l'enregistrement immédiat en base
+        Inscription saved = inscriptionRepository.saveAndFlush(inscription);
+
         return convertToDTO(saved);
+    }
+
+    public List<InscriptionDTO> getAllInscriptions() {
+        return inscriptionRepository.findAll().stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
     }
 
     public List<InscriptionDTO> getInscriptionsByEtudiant(Long etudiantId) {
@@ -67,15 +79,17 @@ public class InscriptionService {
     }
 
     public InscriptionDTO getInscription(Long id) {
-        Inscription inscription = inscriptionRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Inscription non trouvée"));
-        return convertToDTO(inscription);
+        return inscriptionRepository.findById(id)
+                .map(this::convertToDTO)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Inscription non trouvée"));
     }
 
     @Transactional
     public InscriptionDTO updateProgression(Long id, Double progression) {
         Inscription inscription = inscriptionRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Inscription non trouvée"));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Inscription non trouvée"));
 
         inscription.setProgression(progression);
 
@@ -84,24 +98,24 @@ public class InscriptionService {
             inscription.setDateCompletionCours(LocalDateTime.now());
         }
 
-        Inscription updated = inscriptionRepository.save(inscription);
-        return convertToDTO(updated);
+        return convertToDTO(inscriptionRepository.save(inscription));
     }
 
     @Transactional
     public InscriptionDTO attribuerNote(Long id, Double note) {
         Inscription inscription = inscriptionRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Inscription non trouvée"));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Inscription non trouvée"));
 
         inscription.setNote(note);
-        Inscription updated = inscriptionRepository.save(inscription);
-        return convertToDTO(updated);
+        return convertToDTO(inscriptionRepository.save(inscription));
     }
 
     @Transactional
     public void annulerInscription(Long id) {
         Inscription inscription = inscriptionRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Inscription non trouvée"));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Inscription non trouvée"));
 
         inscription.setStatut(StatutInscription.ABANDONNEE);
         inscriptionRepository.save(inscription);
